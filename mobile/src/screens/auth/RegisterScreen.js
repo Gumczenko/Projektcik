@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native';
 
-import { colors } from '../../themes/colors';
+import { colors } from '../../theme/colors';
 
 import client from '../../api/client';
 

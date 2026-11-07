@@ -1,4 +1,3 @@
-
 import {
   Pressable,
   StyleSheet,
@@ -6,7 +5,8 @@ import {
   View,
 } from 'react-native';
 
-import { colors } from '../themes/colors';
+
+import { colors } from '../theme/colors';
 
 export default function Placeholder({
   title,

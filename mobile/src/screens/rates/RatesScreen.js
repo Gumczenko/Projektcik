@@ -6,7 +6,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { colors } from '../../themes/colors';
+
+import { colors } from '../../theme/colors';
+
 import client from '../../api/client';
 
 export default function RatesScreen({ navigation }) {
@@ -161,7 +163,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   buttonText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 16,
     fontWeight: '600',
   },
