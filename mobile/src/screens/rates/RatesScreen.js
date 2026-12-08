@@ -1,115 +1,189 @@
-import { useState } from 'react';
+
+import { useCallback, useState } from 'react';
+
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-import { colors } from '../../theme/colors';
+import { useFocusEffect } from '@react-navigation/native';
 
 import client from '../../api/client';
+import { colors } from '../../theme/colors';
+
+const formatRate = (value) => {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return '—';
+  }
+
+  return number.toFixed(4).replace('.', ',');
+};
 
 export default function RatesScreen({ navigation }) {
-  const [message, setMessage] = useState(
-    'Jeszcze nie sprawdzono połączenia.'
-  );
 
-  const [loading, setLoading] = useState(false);
-  const [connected, setConnected] = useState(false);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const checkBackend = async () => {
+  const loadRates = useCallback(async () => {
     setLoading(true);
-    setConnected(false);
+    setError('');
 
     try {
-      const response = await client.get('/health');
+      const response = await client.get('/rates');
+      setData(response.data);
 
-      setMessage(response.data.message);
-      setConnected(response.data.status === 'OK');
+    } catch (err) {
+      setData(null);
 
-    } catch (error) {
-      console.log('Błąd połączenia:', error.message);
-
-      if (error.response) {
-        setMessage(
-          'Błąd HTTP: ' + error.response.status
+      if (err.response?.status === 502) {
+        setError(
+          'Serwer nie może teraz pobrać danych z NBP.'
         );
       } else {
-        setMessage(
-          'Nie można połączyć się z serwerem. ' +
-          'Sprawdź, czy backend jest uruchomiony.'
+        setError(
+          'Nie udało się pobrać kursów. ' +
+          'Sprawdź połączenie z backendem.'
         );
       }
 
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadRates();
+    }, [loadRates])
+  );
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+    >
       <Text style={styles.title}>
         Kursy walut
       </Text>
 
-      <Text style={styles.description}>
-        Tutaj będą wyświetlane aktualne kursy
-        kupna i sprzedaży walut z API NBP.
+      <Text style={styles.subtitle}>
+        Aktualne kursy kupna i sprzedaży NBP.
       </Text>
 
       <Pressable
-        style={styles.historyButton}
-        onPress={() => navigation.navigate('RateHistory')}
+        style={styles.refreshButton}
+        disabled={loading}
+        onPress={loadRates}
       >
-        <Text style={styles.historyText}>
-          Zobacz kursy archiwalne
+        <Text style={styles.refreshText}>
+          {loading ? 'Pobieranie...' : '↻ Odśwież kursy'}
         </Text>
       </Pressable>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>
-          Połączenie z serwerem
-        </Text>
-
-        <Text style={styles.description}>
-          Sprawdź komunikację aplikacji
-          z backendem Spring Boot.
-        </Text>
-
-        <Pressable
-          style={[
-            styles.button,
-            loading && styles.buttonDisabled,
-          ]}
-          onPress={checkBackend}
-          disabled={loading}
-        >
-          <Text style={styles.buttonText}>
-            Sprawdź połączenie
+      {loading ? (
+        <ActivityIndicator
+          size="large"
+          color={colors.primary}
+          style={styles.loading}
+        />
+      ) : error ? (
+        <View style={styles.errorCard}>
+          <Text style={styles.error}>
+            {error}
           </Text>
-        </Pressable>
+        </View>
+      ) : data ? (
+        <>
+          <View style={styles.infoCard}>
+            <Text style={styles.infoLabel}>
+              Data publikacji NBP
+            </Text>
 
-        {loading ? (
-          <ActivityIndicator
-            size="large"
-            color={colors.primary}
-            style={styles.result}
-          />
-        ) : (
-          <Text
-            style={[
-              styles.result,
-              connected && styles.success,
-            ]}
-          >
-            {connected ? '✅ ' : ''}
-            {message}
+            <Text style={styles.infoValue}>
+              {data.effectiveDate}
+            </Text>
+
+            <Text style={styles.infoSmall}>
+              Tabela C: {data.tableNumber}
+            </Text>
+          </View>
+
+          {data.rates.map((item) => (
+            <View
+              key={item.code}
+              style={styles.currencyCard}
+            >
+              <View style={styles.cardHeader}>
+                <View style={styles.nameBlock}>
+                  <Text style={styles.currencyCode}>
+                    {item.code}
+                  </Text>
+
+                  <Text style={styles.currencyName}>
+                    {item.currency}
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() =>
+                    navigation.navigate('RateHistory', {
+                      currency: item.code,
+                    })
+                  }
+                >
+                  <Text style={styles.historyLink}>
+                    Historia ›
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.rateRow}>
+                <View style={styles.rateColumn}>
+                  <Text style={styles.rateLabel}>
+                    Sprzedajesz
+                  </Text>
+
+                  <Text style={styles.rateValue}>
+                    {formatRate(item.bid)} zł
+                  </Text>
+
+                  <Text style={styles.rateHint}>
+                    Kurs kupna NBP
+                  </Text>
+                </View>
+
+                <View style={styles.rateColumn}>
+                  <Text style={styles.rateLabel}>
+                    Kupujesz
+                  </Text>
+
+                  <Text style={styles.rateValue}>
+                    {formatRate(item.ask)} zł
+                  </Text>
+
+                  <Text style={styles.rateHint}>
+                    Kurs sprzedaży NBP
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ))}
+
+          <Text style={styles.notice}>
+            Kursy dotyczą 1 jednostki waluty obcej
+            i są wyrażone w PLN. Źródło: NBP,
+            tabela C.
           </Text>
-        )}
-      </View>
-    </View>
+        </>
+      ) : null}
+    </ScrollView>
   );
 }
 
@@ -117,64 +191,134 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  content: {
     padding: 20,
+    paddingBottom: 40,
   },
   title: {
     fontSize: 28,
     fontWeight: '700',
     color: colors.text,
-    marginTop: 20,
-    marginBottom: 12,
+    marginBottom: 8,
   },
-  description: {
-    fontSize: 15,
+  subtitle: {
     color: colors.textSecondary,
-    lineHeight: 23,
+    fontSize: 15,
     marginBottom: 18,
   },
-  historyButton: {
+  refreshButton: {
+    backgroundColor: colors.surface,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
     marginBottom: 20,
   },
-  historyText: {
+  refreshText: {
     color: colors.primary,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
   },
-  card: {
+  loading: {
+    marginTop: 40,
+  },
+  errorCard: {
+    padding: 20,
     backgroundColor: colors.surface,
-    padding: 24,
+    borderRadius: 14,
+  },
+  error: {
+    color: colors.danger,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  infoCard: {
+    backgroundColor: colors.primary,
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+  },
+  infoLabel: {
+    color: colors.white,
+    opacity: 0.85,
+    fontSize: 13,
+  },
+  infoValue: {
+    color: colors.white,
+    fontSize: 22,
+    fontWeight: '700',
+    marginTop: 6,
+  },
+  infoSmall: {
+    color: colors.white,
+    marginTop: 8,
+    fontSize: 12,
+    opacity: 0.85,
+  },
+  currencyCard: {
+    backgroundColor: colors.surface,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
+    padding: 18,
+    marginBottom: 14,
   },
-  cardTitle: {
-    fontSize: 20,
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  nameBlock: {
+    flex: 1,
+  },
+  currencyCode: {
+    fontSize: 22,
     fontWeight: '700',
     color: colors.text,
-    marginBottom: 12,
   },
-  button: {
-    backgroundColor: colors.primary,
-    padding: 15,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  buttonText: {
-    color: colors.white,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  result: {
-    marginTop: 22,
+  currencyName: {
     color: colors.textSecondary,
-    textAlign: 'center',
-    fontSize: 15,
+    fontSize: 13,
+    marginTop: 4,
   },
-  success: {
-    color: colors.success,
+  historyLink: {
+    color: colors.primary,
     fontWeight: '600',
+    fontSize: 14,
+  },
+  rateRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  rateColumn: {
+    flex: 1,
+    backgroundColor: colors.background,
+    padding: 12,
+    borderRadius: 10,
+  },
+  rateLabel: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    marginBottom: 8,
+  },
+  rateValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  rateHint: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 7,
+  },
+  notice: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: 8,
   },
 });

@@ -1,3 +1,4 @@
+
 package pl.kantor.config;
 
 import org.springframework.context.annotation.Bean;
@@ -37,6 +38,12 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/health",
                     "/actuator/health"
+                ).permitAll()
+
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/rates",
+                    "/api/rates/history"
                 ).permitAll()
 
                 .requestMatchers(
