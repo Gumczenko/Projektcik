@@ -305,10 +305,13 @@ public class WalletService {
             """,
             (rs, rowNum) -> {
 
-                Long fromMinor = rs.getObject(
-                    "from_amount_minor",
-                    Long.class
-                );
+                // Doladowanie ma tu NULL, a sterownik SQLite
+                // nie obsluguje wtedy getObject(..., Long.class).
+                long fromValue =
+                    rs.getLong("from_amount_minor");
+
+                Long fromMinor =
+                    rs.wasNull() ? null : fromValue;
 
                 String rate =
                     rs.getString("applied_rate");
